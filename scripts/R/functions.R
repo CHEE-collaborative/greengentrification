@@ -165,7 +165,9 @@ create_design_matrix_typology <- function(data, outcome_prefix, modifier_var = N
 # and MHLTH ("Frequent Physical/Mental Distress"); the definitions (>=14 days)
 # are unchanged.
 places_outcomes <- c(CASTHMA = "asthma", PHLTH = "phlth", LPA = "pinactive",
-                     MHLTH = "mhlth", CHECKUP = "checkup")
+                     MHLTH = "mhlth", CHECKUP = "checkup", ARTHRITIS = "arthritis",
+                     ACCESS2   = "uninsured",   # lack of health insurance, adults 18-64
+                     BINGE     = "binge")
 
 # Allocate PLACES estimates on 2020 tracts to 2010 tracts.
 #   places_2020: one row per 2020 tract x measure, with GEOID, MeasureId,
@@ -297,6 +299,47 @@ read_faqsd_annual <- function(file, value_col, prefix, year, study_geoids, se_co
   names(d)[2] <- "GEOID10"
   stopifnot("FAQSD: value column not found" = value_col %in% names(d),
             "FAQSD: SE column not found" = is.null(se_col) || se_col %in% names(d))
+  d <- d[d$GEOID10 %in% study_geoids, ]
+  out <- dplyr::summarise(dplyr::group_by(d, GEOID10),
+                          mean = mean(.data[[value_col]]), sd = stats::sd(.data[[value_col]]),
+                          n_days = dplyr::n(), .groups = "drop")
+  stopifnot("FAQSD: study tracts missing" = setequal(out$GEOID10, study_geoids),
+            "FAQSD: missing values" = !anyNA(out$mean) && !anyNA(out$sd),
+            "FAQSD: tracts with different numbers of days" = length(unique(out$n_days)) == 1)
+  cat(sprintf("%s %d: %d tracts x %d days\n", prefix, year, nrow(out), out$n_days[1]))
+  names(out)[2:3] <- c(paste0(prefix, "_", year), paste0(prefix, "_sd_", year))
+  out <- out[, c("GEOID10", paste0(prefix, "_", year), paste0(prefix, "_sd_", year))]
+  if (!is.null(se_col)) {
+    se <- dplyr::summarise(dplyr::group_by(d, GEOID10),
+                           se_indep = sqrt(mean(.data[[se_col]]^2) / dplyr::n()),
+                           se_corr = mean(.data[[se_col]]), .groups = "drop")
+    stopifnot("FAQSD: missing SEs" = !anyNA(se$se_indep))
+    names(se)[2:3] <- paste0(prefix, c("_se_indep_", "_se_corr_"), year)
+    out <- dplyr::left_join(out, se, by = "GEOID10")
+  }
+  out
+}
+
+#windows version
+read_faqsd_annual <- function(file, value_col, prefix, year, study_geoids, se_col = NULL) {
+  stopifnot(file.exists(file))
+  counties <- unique(substr(study_geoids, 1, 5))
+  # tract ID is the second column (FIPS in 2002-2008, Loc_Label1 from 2009)
+  hdr <- names(readr::read_csv(file, n_max = 0, show_col_types = FALSE))
+  id_col <- hdr[2]
+  keep <- unique(c(id_col, value_col, se_col))
+  stopifnot("FAQSD: value column not found" = value_col %in% hdr,
+            "FAQSD: SE column not found" = is.null(se_col) || se_col %in% hdr)
+  ct <- do.call(readr::cols_only,
+                stats::setNames(c(list(readr::col_character()),
+                                  rep(list(readr::col_double()), length(keep) - 1)), keep))
+  # Read in chunks and keep only study-county rows (gz is read natively, no shell tools)
+  d <- readr::read_csv_chunked(
+    file,
+    callback = readr::DataFrameCallback$new(function(x, pos) x[substr(x[[id_col]], 1, 5) %in% counties, ]),
+    chunk_size = 2e6, col_types = ct, show_col_types = FALSE, progress = FALSE)
+  d <- as.data.frame(d)
+  names(d)[names(d) == id_col] <- "GEOID10"
   d <- d[d$GEOID10 %in% study_geoids, ]
   out <- dplyr::summarise(dplyr::group_by(d, GEOID10),
                           mean = mean(.data[[value_col]]), sd = stats::sd(.data[[value_col]]),
