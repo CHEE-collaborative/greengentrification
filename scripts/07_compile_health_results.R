@@ -236,7 +236,7 @@ fig_contrasts <- contrasts %>%
   ggplot(aes(x = posterior_mean, xmin = cred_low, xmax = cred_high, y = row_label, colour = group, shape = converged)) +
   geom_vline(xintercept = 0, linetype = 2, colour = "grey50") +
   geom_pointrange(size = 0.25) +
-  facet_wrap(~ outcome_label, nrow = 1, scales = "free_x") +
+  facet_wrap(~ outcome_label, nrow = 2, scales = "free_x") +
   scale_colour_manual(values = c(Main = "black", Sensitivity = "#0072B2", Modification = "#D55E00"), drop = FALSE) +
   scale_shape_manual(values = c(`meets bar` = 16, `not converged` = 1), drop = FALSE) +
   labs(x = "Additive interaction contrast, percentage points (95% CrI)", y = NULL, colour = NULL, shape = NULL,
@@ -247,7 +247,7 @@ fig_contrasts <- contrasts %>%
   theme_bw(base_size = 9) +
   theme(legend.position = "bottom", plot.caption = element_text(hjust = 0))
 ggsave(output_path(sprintf("health_contrasts_%s.pdf", run_mode)), fig_contrasts,
-       width = 13, height = 1.6 + 0.22 * length(row_levels))
+       width = 13, height = 2*(1.6 + 0.22 * length(row_levels))
 
 cell_labels <- c(gent_only = "Gentrified only", aq_only = "AQ improvement only",
                  gent_and_aq = "Gentrified + AQ improvement", interaction_contrast = "Interaction contrast")
@@ -259,12 +259,12 @@ if (nrow(main_cells) > 0) {
     ggplot(aes(x = posterior_mean, xmin = cred_low, xmax = cred_high, y = term)) +
     geom_vline(xintercept = 0, linetype = 2, colour = "grey50") +
     geom_pointrange(size = 0.3) +
-    facet_wrap(~ outcome_label, nrow = 1, scales = "free_x") +
+    facet_wrap(~ outcome_label, nrow = 2, scales = "free_x") +
     labs(x = "Change in prevalence 2016-2023 vs. referent (not gentrified, no AQ improvement), pts (95% CrI)",
          y = NULL, caption = paste("Main model;", run_mode, "runs.")) +
     theme_bw(base_size = 9) +
     theme(plot.caption = element_text(hjust = 0))
-  ggsave(output_path(sprintf("health_cell_effects_%s.pdf", run_mode)), fig_cells, width = 12, height = 2.6)
+  ggsave(output_path(sprintf("health_cell_effects_%s.pdf", run_mode)), fig_cells, width = 12, height = 5)
 }
 cat(sprintf("\nSaved health_{runs,results_all,table_main,contrasts,convergence}_%s.csv and figures in %s\n",
             run_mode, out_dir))
