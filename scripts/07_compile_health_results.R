@@ -69,10 +69,11 @@ spec_info <- tribble(
 )
 stopifnot("spec labels here do not match model_specs in 04" = setequal(spec_info$spec, specs_04))
 outcome_info <- tibble(
-  outcome = c("asthma", "phlth", "pinactive", "mhlth", "checkup"),
+  outcome = c("asthma", "phlth", "pinactive", "mhlth", "checkup", "arthritis", "uninsured", "binge"),
   outcome_label = c("Current asthma", "Poor physical health", "Physical inactivity",
-                    "Poor mental health", "Routine checkup"),
-  undermining_sign = c(1, 1, 1, 1, -1))          # direction of "gentrification undermines AQ benefit"
+                    "Poor mental health", "Routine checkup", "Arthritis",
+                    "Lack of health insurance", "Binge drinking"),
+  undermining_sign = c(1, 1, 1, 1, -1, 1, 1, 1))          # direction of "gentrification undermines AQ benefit"
 stopifnot(setequal(outcome_info$outcome, places_outcomes))
 expected <- expand_grid(outcome = outcome_info$outcome, spec = spec_info$spec)
 
