@@ -26,7 +26,7 @@ cli_args <- commandArgs(trailingOnly = TRUE)
 if (length(cli_args) == 0 && interactive()) cli_args <- c("asthma", "fast")  # RStudio testing
 stopifnot(
   "Usage: Rscript 04_sp_meta_functions.R <outcome> [fast|full] [spec]" = length(cli_args) %in% 1:3,
-  "Unknown outcome; use asthma, phlth, pinactive, mhlth or checkup" = cli_args[1] %in% valid_outcomes
+  "Unknown outcome; use asthma, phlth, pinactive, mhlth, checkup, arthritis, uninsured, binge" = cli_args[1] %in% valid_outcomes
 )
 run_mode <- if (length(cli_args) >= 2) cli_args[2] else "fast"
 stopifnot("Mode must be 'fast' or 'full'" = run_mode %in% c("fast", "full"))
