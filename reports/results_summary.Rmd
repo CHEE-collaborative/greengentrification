@@ -215,6 +215,62 @@ rd(sprintf("health_convergence_%s.csv", health_mode)) %>%
   tbl(caption = "Health-model convergence by run (bar: R-hat < 1.05 and ESS > 400 for every beta, contrast, tau2 and rho)")
 ```
 
+```{r health-diagnostics, eval = health_ok, results = "asis", fig.height = 9}
+# Rebuilds the 04 diagnostics (trace plots, theta recovery) from the saved draws files.
+out_dir <- dirname(output_path("x"))
+draw_files <- list.files(out_dir, full.names = TRUE,
+                         pattern = sprintf("^draws_[a-z0-9]+_%s_main_.*\\.rds$", health_mode))
+if (length(draw_files) == 0) {
+  note("No draws_*_main_*.rds files found in the output directory (copy them back from the HPC if the runs were there).")
+} else {
+  # latest file per outcome
+  fi <- tibble(file = draw_files,
+               outcome = sub("^draws_([a-z0-9]+)_.*", "\\1", basename(draw_files)),
+               mtime = file.mtime(draw_files)) %>%
+    group_by(outcome) %>% slice_max(mtime, n = 1, with_ties = FALSE) %>% ungroup()
+
+  for (i in seq_len(nrow(fi))) {
+    oc <- fi$outcome[i]
+    dr <- readRDS(fi$file[i])
+    n_iter <- ncol(dr$chains[[1]]$beta)
+    keep <- seq(dr$burn_in + 1, n_iter, by = dr$thin)
+    show <- keep[unique(round(seq(1, length(keep), length.out = min(1000, length(keep)))))]  # thin for plotting
+
+    long <- map_dfr(seq_along(dr$chains), function(ch) {
+      f <- dr$chains[[ch]]
+      b <- f$beta[, show, drop = FALSE]; rownames(b) <- dr$terms
+      m <- rbind(b, tau2 = f$tau2[1, show], rho = f$rho[1, show])
+      if (all(c("gent_only", "aq_only", "gent_and_aq") %in% dr$terms)) {
+        m <- rbind(m, interaction_contrast = b["gent_and_aq", ] - b["gent_only", ] - b["aq_only", ])
+      }
+      as_tibble(t(m)) %>% mutate(iter = show, chain = factor(ch)) %>%
+        pivot_longer(-c(iter, chain), names_to = "parameter", values_to = "value")
+    }) %>% mutate(parameter = factor(parameter, levels = unique(parameter)))
+
+    cat(sprintf("\n\n### %s\n\n", oc))
+    print(ggplot(long, aes(iter, value, colour = chain)) +
+            geom_line(linewidth = 0.2, alpha = 0.7) +
+            facet_wrap(~ parameter, scales = "free_y", ncol = 4) +
+            scale_colour_manual(values = c("#0072B2", "#D55E00", "#009E73", "#CC79A7")) +
+            labs(title = sprintf("Trace plots: %s (%s run, post burn-in, chains overlaid)", oc, health_mode),
+                 x = "Iteration", y = NULL, colour = "Chain") +
+            theme_bw(base_size = 8) + theme(legend.position = "bottom"))
+
+    # theta recovery: posterior mean of the true change vs observed change
+    obs_col <- c(paste0("prev_2023_", oc), paste0("prev_2016_", oc))
+    if (all(obs_col %in% names(d))) {
+      est <- Reduce(`+`, lapply(dr$chains, `[[`, "theta_mean")) / length(dr$chains)
+      rec <- tibble(GEOID = dr$GEOID, est = est) %>%
+        left_join(tibble(GEOID = d$GEOID, obs = d[[obs_col[1]]] - d[[obs_col[2]]]), by = "GEOID")
+      print(ggplot(rec, aes(est, obs)) +
+              geom_point(alpha = 0.3, size = 0.8) + geom_abline(colour = "red") +
+              labs(title = sprintf("Theta recovery: %s", oc),
+                   x = "Estimated true change (posterior mean)", y = "Observed change") +
+              theme_bw(base_size = 9) + coord_fixed())
+    }
+  }
+}
+```
 # Supplementary analyses
 
 ## NDVI: Landsat vs. MODIS
