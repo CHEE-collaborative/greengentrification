@@ -20,7 +20,8 @@ combined_data_sf <- readRDS(analytic_files$combined_data)
 W_matrix <- readRDS(analytic_files$W_matrix)
 
 # Set analysis parameters
-valid_outcomes <- c("asthma", "phlth", "pinactive", "mhlth", "checkup")
+valid_outcomes <- c("asthma", "phlth", "pinactive", "mhlth", "checkup",
+                    "arthritis", "uninsured", "binge")
 cli_args <- commandArgs(trailingOnly = TRUE)
 if (length(cli_args) == 0 && interactive()) cli_args <- c("asthma", "fast")  # RStudio testing
 stopifnot(
